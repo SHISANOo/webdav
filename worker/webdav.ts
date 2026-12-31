@@ -1,10 +1,12 @@
 import { QuarkAdapter } from './quark/adapter'
 import { QuarkApiError, type QuarkEntry } from './quark/types'
 import {
+  computeSessionExpiry,
   getPersistedQuarkSessionByAccountKey,
   mergeCookieString,
   saveQuarkSessionForAccount,
   setDriveConnectionState,
+  shouldRenewSessionExpiry,
 } from './session-store'
 import { authenticateWebDavRequest, createWebDavAuthChallengeResponse } from './webdav-auth'
 
@@ -55,6 +57,20 @@ export async function handleWebDavRequest(request: Request, env: Env): Promise<R
     }
 
     let accountCookie = persistedSession.cookie
+    let sessionExpiresAt = persistedSession.expiresAt
+
+    if (shouldRenewSessionExpiry(sessionExpiresAt)) {
+      sessionExpiresAt = computeSessionExpiry()
+      await saveQuarkSessionForAccount(
+        credentials.accountKey,
+        accountCookie,
+        {
+          user: persistedSession.user,
+          expiresAt: sessionExpiresAt,
+        },
+        env,
+      )
+    }
 
     const adapter = new QuarkAdapter(accountCookie, async (cookieUpdates) => {
       const mergedCookie = mergeCookieString(accountCookie, cookieUpdates)
@@ -63,12 +79,13 @@ export async function handleWebDavRequest(request: Request, env: Env): Promise<R
       }
 
       accountCookie = mergedCookie
+      sessionExpiresAt = computeSessionExpiry()
       await saveQuarkSessionForAccount(
         credentials.accountKey,
         mergedCookie,
         {
           user: persistedSession.user,
-          expiresAt: persistedSession.expiresAt,
+          expiresAt: sessionExpiresAt,
         },
         env,
       )
