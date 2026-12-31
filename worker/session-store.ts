@@ -59,7 +59,10 @@ export type QrRequestRecord = {
   cookieJar: string
 }
 
-const COOKIE_TTL_MS = 7 * 24 * 60 * 60 * 1000
+const COOKIE_TTL_MS = 90 * 24 * 60 * 60 * 1000
+// Throttle KV writes: only renew once the remaining lifetime is a day short of
+// a full TTL, so activity extends the deadline without a write per request.
+const SESSION_RENEWAL_INTERVAL_MS = 24 * 60 * 60 * 1000
 const MAX_QR_REQUESTS = 20
 const MERGEABLE_COOKIE_KEYS = new Set([
   '__puus',
@@ -498,6 +501,19 @@ export function createAnonymousSessionStatus(origin: string): SessionStatus {
 
 export function computeSessionExpiry(): string {
   return new Date(Date.now() + COOKIE_TTL_MS).toISOString()
+}
+
+export function shouldRenewSessionExpiry(expiresAt?: string): boolean {
+  if (!expiresAt) {
+    return true
+  }
+
+  const expiresAtMs = Date.parse(expiresAt)
+  if (Number.isNaN(expiresAtMs)) {
+    return true
+  }
+
+  return expiresAtMs - Date.now() <= COOKIE_TTL_MS - SESSION_RENEWAL_INTERVAL_MS
 }
 
 export function mergeCookieString(
