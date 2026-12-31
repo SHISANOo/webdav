@@ -205,4 +205,4 @@ pnpm deploy
 - `pnpm build`
 - `pnpm cf-typegen`
 
-注意：仓库里 **没有现成的测试脚本或 CI workflow**，README 不应假设存在额外测试流程。
+注意：仓库里 **没有现成的测试脚本或 CI workflow**，README 不应假设存在额外测试流程。 
